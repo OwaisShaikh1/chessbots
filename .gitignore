@@ -17,3 +17,6 @@ frontend/.pub/
 .idea/
 .vscode/
 *.iml
+
+# Rust build artifacts
+/chessRust/target/

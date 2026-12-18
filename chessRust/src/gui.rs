@@ -1,5 +1,5 @@
 use crate::board::Board;
-use crate::generator::generate_pseudo_legal_moves;
+use crate::generator::{checked_king_square, generate_legal_moves};
 use crate::moves::ChessMove;
 use crate::types::{Color, PieceType};
 use eframe::egui;
@@ -65,7 +65,7 @@ impl ChessApp {
             if let Some((color, _)) = self.board.piece_at(sq) {
                 if color == self.board.side_to_move {
                     self.selected = Some(sq);
-                    let all_moves = generate_pseudo_legal_moves(&self.board);
+                    let all_moves = generate_legal_moves(&self.board);
                     self.legal_moves = all_moves.into_iter().filter(|m| m.from() == sq).collect();
                     return;
                 }
@@ -78,7 +78,7 @@ impl ChessApp {
             if let Some((color, _)) = self.board.piece_at(sq) {
                 if color == self.board.side_to_move {
                     self.selected = Some(sq);
-                    let all_moves = generate_pseudo_legal_moves(&self.board);
+                    let all_moves = generate_legal_moves(&self.board);
                     self.legal_moves = all_moves.into_iter().filter(|m| m.from() == sq).collect();
                 }
             }
@@ -88,6 +88,7 @@ impl ChessApp {
 
 impl eframe::App for ChessApp {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        let checked_king = checked_king_square(&self.board, self.board.side_to_move);
         egui::CentralPanel::default().show(ctx, |ui| {
             ui.heading("Chess Rust GUI Engine");
             ui.label(format!("Turn: {:?}", self.board.side_to_move));
@@ -112,12 +113,12 @@ impl eframe::App for ChessApp {
                         let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
 
                         ui.painter().rect_filled(rect, 0.0, color);
-                        if Some(sq) == self.selected {
-                            ui.painter()
-                                .rect_filled(rect, 0.0, egui::Color32::YELLOW);
+                        if Some(sq) == checked_king {
+                            ui.painter().rect_filled(rect, 0.0, egui::Color32::RED);
+                        } else if Some(sq) == self.selected {
+                            ui.painter().rect_filled(rect, 0.0, egui::Color32::YELLOW);
                         } else if self.legal_moves.iter().any(|m| m.to() == sq) {
-                            let green =
-                                egui::Color32::from_rgba_unmultiplied(144, 238, 144, 20);
+                            let green = egui::Color32::from_rgba_unmultiplied(144, 238, 144, 20);
                             ui.painter().rect_filled(rect, 0.0, green);
                         }
 
