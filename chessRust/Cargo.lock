@@ -607,6 +607,7 @@ name = "chessRust"
 version = "0.1.0"
 dependencies = [
  "eframe",
+ "winit",
 ]
 
 [[package]]

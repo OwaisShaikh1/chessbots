@@ -268,7 +268,13 @@ pub fn generate_pseudo_legal_moves(board: &Board) -> Vec<ChessMove> {
                 let to_cap = (sq as i8 + cap_offset) as u8;
                 if to_cap < 64 && (row(to_cap) as i8 - r as i8).abs() == 1 {
                     let is_enemy = (enemy_occ & (1u64 << to_cap)) != 0;
-                    let is_ep = board.en_passant_sq == Some(to_cap);
+                    let ep_capture_sq = match us {
+                        Color::White => to_cap.checked_sub(8),
+                        Color::Black => to_cap.checked_add(8).filter(|sq| *sq < 64),
+                    };
+                    let is_ep = board.en_passant_sq == Some(to_cap)
+                        && ep_capture_sq.and_then(|capture_sq| board.piece_at(capture_sq))
+                            == Some((them, PieceType::Pawn));
 
                     if is_enemy {
                         if row(to_cap) == promo_rank {
@@ -309,7 +315,16 @@ pub fn generate_legal_moves(board: &Board) -> Vec<ChessMove> {
             let Some((color, piece)) = next_board.remove_piece(mv.from()) else {
                 return false;
             };
-            next_board.remove_piece(mv.to());
+            if mv.flag() == ChessMove::FLAG_EP {
+                let captured_sq = if color == Color::White {
+                    mv.to() - 8
+                } else {
+                    mv.to() + 8
+                };
+                next_board.remove_piece(captured_sq);
+            } else {
+                next_board.remove_piece(mv.to());
+            }
             next_board.set_piece(color, piece, mv.to());
 
             checked_king_square(&next_board, us).is_none()
@@ -400,5 +415,36 @@ mod tests {
         let moves = generate_legal_moves(&board);
         assert!(!moves.iter().any(|mv| mv.from() == 12 && mv.to() == 13));
         assert!(moves.iter().any(|mv| mv.from() == 12 && mv.to() == 20));
+    }
+
+    #[test]
+    fn en_passant_move_is_generated() {
+        let mut board = Board::empty();
+        board.set_piece(Color::White, PieceType::King, 4);
+        board.set_piece(Color::White, PieceType::Pawn, 36);
+        board.set_piece(Color::Black, PieceType::Pawn, 35);
+        board.set_piece(Color::Black, PieceType::King, 60);
+        board.en_passant_sq = Some(43);
+
+        let moves = generate_legal_moves(&board);
+        assert!(moves
+            .iter()
+            .any(|mv| { mv.from() == 36 && mv.to() == 43 && mv.flag() == ChessMove::FLAG_EP }));
+    }
+
+    #[test]
+    fn en_passant_is_rejected_if_removing_the_pawn_exposes_the_king() {
+        let mut board = Board::empty();
+        board.set_piece(Color::White, PieceType::King, 36);
+        board.set_piece(Color::White, PieceType::Pawn, 37);
+        board.set_piece(Color::Black, PieceType::Pawn, 38);
+        board.set_piece(Color::Black, PieceType::Rook, 39);
+        board.set_piece(Color::Black, PieceType::King, 56);
+        board.en_passant_sq = Some(46);
+
+        let moves = generate_legal_moves(&board);
+        assert!(!moves
+            .iter()
+            .any(|mv| { mv.from() == 37 && mv.to() == 46 && mv.flag() == ChessMove::FLAG_EP }));
     }
 }

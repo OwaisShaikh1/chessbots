@@ -51,8 +51,26 @@ impl ChessApp {
             {
                 // Make move (Simplified update for demo)
                 if let Some((color, piece)) = self.board.remove_piece(selected_sq) {
-                    self.board.remove_piece(sq); // capture if any
+                    if mv.flag() == ChessMove::FLAG_EP {
+                        let captured_sq = if color == Color::White {
+                            sq - 8
+                        } else {
+                            sq + 8
+                        };
+                        self.board.remove_piece(captured_sq);
+                    } else {
+                        self.board.remove_piece(sq); // capture if any
+                    }
                     self.board.set_piece(color, piece, sq);
+                    self.board.en_passant_sq = if mv.flag() == ChessMove::FLAG_DOUBLE_PAWN {
+                        Some(if color == Color::White {
+                            selected_sq + 8
+                        } else {
+                            selected_sq - 8
+                        })
+                    } else {
+                        None
+                    };
                     self.board.side_to_move = self.board.side_to_move.opposite();
                 }
 
@@ -97,6 +115,7 @@ impl eframe::App for ChessApp {
 
             ui.spacing_mut().item_spacing.y = 0.0; // Remove spacing between squares
 
+            let square_size = (ui.available_width() / 8.0).min(60.0);
             for row in (0..8).rev() {
                 ui.horizontal(|ui| {
                     ui.spacing_mut().item_spacing.x = 0.0; // Remove spacing between squares
@@ -109,7 +128,7 @@ impl eframe::App for ChessApp {
                             egui::Color32::from_rgb(240, 217, 181)
                         };
 
-                        let size = egui::vec2(60.0, 60.0);
+                        let size = egui::vec2(square_size, square_size);
                         let (rect, response) = ui.allocate_exact_size(size, egui::Sense::click());
 
                         ui.painter().rect_filled(rect, 0.0, color);
@@ -128,7 +147,7 @@ impl eframe::App for ChessApp {
                                 rect.center(),
                                 egui::Align2::CENTER_CENTER,
                                 symbol,
-                                egui::FontId::proportional(36.0),
+                                egui::FontId::proportional(square_size * 0.6),
                                 egui::Color32::BLACK,
                             );
                         }
@@ -140,5 +159,51 @@ impl eframe::App for ChessApp {
                 });
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn double_pawn_push_sets_en_passant_target() {
+        let mut app = ChessApp::new();
+        app.selected = Some(12);
+        app.legal_moves = generate_legal_moves(&app.board)
+            .into_iter()
+            .filter(|mv| mv.from() == 12)
+            .collect();
+
+        app.click_square(28);
+
+        assert_eq!(app.board.en_passant_sq, Some(20));
+        assert_eq!(app.board.side_to_move, Color::Black);
+    }
+
+    #[test]
+    fn en_passant_capture_removes_the_pawn_and_clears_the_target() {
+        let mut app = ChessApp::new();
+        app.board = Board::empty();
+        app.board.set_piece(Color::White, PieceType::King, 4);
+        app.board.set_piece(Color::White, PieceType::Pawn, 36);
+        app.board.set_piece(Color::Black, PieceType::Pawn, 35);
+        app.board.set_piece(Color::Black, PieceType::King, 60);
+        app.board.en_passant_sq = Some(43);
+        app.selected = Some(36);
+        app.legal_moves = generate_legal_moves(&app.board)
+            .into_iter()
+            .filter(|mv| mv.from() == 36)
+            .collect();
+
+        app.click_square(43);
+
+        assert_eq!(
+            app.board.piece_at(43),
+            Some((Color::White, PieceType::Pawn))
+        );
+        assert_eq!(app.board.piece_at(35), None);
+        assert_eq!(app.board.en_passant_sq, None);
+        assert_eq!(app.board.side_to_move, Color::Black);
     }
 }
