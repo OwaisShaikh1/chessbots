@@ -24,7 +24,7 @@ function LeaderboardBar({ whiteWins, draws, blackWins, total, whiteName, blackNa
           style={{ width: `${winPct}%`, minWidth: winPct > 0 ? 2 : 0 }}
           title={`White wins: ${whiteWins}`}
         />
-        <div
+        <div  
           className="arena-bar-segment draw"
           style={{ width: `${drawPct}%`, minWidth: drawPct > 0 ? 2 : 0 }}
           title={`Draws: ${draws}`}
